@@ -12,13 +12,100 @@ USE_PROCD=1
 LOGGER="/usr/bin/logger -t $NAME"
 LOG_ERR="$LOGGER -p user.err -s"
 
+# Print the value of key $2 in section $1 of the daemon's config file. Fails if
+# the key is not set, to tell that apart from an empty value.
+conf_value() {
+	awk -v section="[$1]" -v key="$2" '
+		{ gsub(/^[ \t]+|[ \t\r]+$/, "") }
+		/^\[/ { found = ($0 == section); next }
+		found && (i = index($0, "=")) {
+			name = substr($0, 1, i - 1)
+			sub(/[ \t]+$/, "", name)
+			if (name == key) {
+				set = 1
+				value = substr($0, i + 1)
+				sub(/^[ \t]+/, "", value)
+			}
+		}
+		END { print value; exit !set }
+	' "/etc/$NAME/$NAME.conf"
+}
+
+# Kernel forwarding is used if the table number is not negative. Options
+# override the config file, and the daemon defaults to -1.
+uses_kernel_table() {
+	local section="$1" opts="$2" table opt prev
+
+	table="$(conf_value "$section" table)"
+	for opt in $opts; do
+		case "$prev" in
+		-t|--table) table="$opt" ;;
+		esac
+		case "$opt" in
+		--table=*) table="${opt#*=}" ;;
+		-t?*) table="${opt#-t}" ;;
+		esac
+		prev="$opt"
+	done
+
+	[ "${table:--1}" -ge 0 ]
+}
+
+# Print the chain to use for an instance. Options override the config file. An
+# empty chain means that the user does not want the rules to be managed.
+nftables_chain() {
+	local instance="$1" section="$2" opts="$3" chain opt prev
+
+	chain="$(conf_value "$section" nftables-chain)" || \
+		chain="$NAME-$instance"
+	for opt in $opts; do
+		[ "$prev" = --nftables-chain ] && chain="$opt"
+		case "$opt" in
+		--nftables-chain=*) chain="${opt#*=}" ;;
+		esac
+		prev="$opt"
+	done
+
+	echo "$chain"
+}
+
+# The daemon runs as an unprivileged user and cannot manage nftables rules.
+# So do it here, as root, and tell the daemon not to by setting an empty chain.
+# Each instance needs its own chain, as adding a rule replaces the chain.
+nftables_rules() {
+	local action="$1" instance="$2" section="$3" opts="$4" chain msg
+
+	[ -e /proc/rtpengine/control ] || return 0
+
+	chain="$(nftables_chain "$instance" "$section" "$opts")"
+
+	if [ "$action" = start ]; then
+		[ -n "$chain" ] || return 0
+		uses_kernel_table "$section" "$opts" || return 0
+	else
+		# Not used for removal, but the daemon insists on a valid table.
+		# Always clean up, the config may have changed since the start.
+		opts="$opts --table=0"
+		chain="${chain:-$NAME-$instance}"
+	fi
+
+	msg="$($COMMAND --config-file=/etc/$NAME/$NAME.conf \
+		--config-section="$section" \
+		$opts --nftables-chain="$chain" \
+		"--nftables-$action" 2>&1)" || \
+		$LOG_ERR "nftables $action failed for instance $instance: $msg"
+}
+
 run_instance() {
-	procd_open_instance
+	nftables_rules start "$1" "$2" "$3"
+
+	procd_open_instance "$1"
 	procd_set_param command $COMMAND
 	procd_append_param command \
 		--config-file=/etc/$NAME/$NAME.conf \
 		--config-section="$2" \
 		$3 \
+		--nftables-chain= \
 		-f
 	# forward all output to logd
 	procd_set_param stderr 1
@@ -35,6 +122,16 @@ handle_instance() {
 	config_get section "$1" section
 
 	run_instance "$1" "$section" "$opts"
+}
+
+stop_instance() {
+	# Leave the other instances alone if only one is being stopped.
+	[ -z "$2" ] || [ "$1" = "$2" ] || return 0
+
+	config_get opts "$1" opts
+	config_get section "$1" section
+
+	nftables_rules stop "$1" "$section" "$opts"
 }
 
 start_service() {
@@ -55,4 +152,14 @@ start_service() {
 		$LOG_ERR service not enabled
 		$LOG_ERR edit /etc/config/$NAME
 	fi
+}
+
+# service_stopped does not get the instance name, so remember it.
+stop_service() {
+	stopped_instance="$1"
+}
+
+service_stopped() {
+	config_load $NAME
+	config_foreach stop_instance instance "$stopped_instance"
 }
