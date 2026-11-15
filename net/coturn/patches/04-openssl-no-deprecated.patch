@@ -1,0 +1,80 @@
+--- a/src/client/ns_turn_msg.c
++++ b/src/client/ns_turn_msg.c
+@@ -2575,7 +2575,6 @@ static bool encode_oauth_token_gcm(const
+     }
+ 
+     EVP_CIPHER_CTX *ctxp = EVP_CIPHER_CTX_new();
+-    EVP_CIPHER_CTX_init(ctxp);
+ 
+     /* Initialize the encryption operation. */
+     if (1 != EVP_EncryptInit_ex(ctxp, cipher, NULL, NULL, NULL)) {
+@@ -2673,7 +2672,6 @@ static bool decode_oauth_token_gcm(const
+     }
+ 
+     EVP_CIPHER_CTX *ctxp = EVP_CIPHER_CTX_new();
+-    EVP_CIPHER_CTX_init(ctxp);
+     /* Initialize the decryption operation. */
+     if (1 != EVP_DecryptInit_ex(ctxp, cipher, NULL, NULL, NULL)) {
+       OAUTH_ERROR("%s: Cannot initialize decryption\n", __FUNCTION__);
+--- a/src/apps/relay/mainrelay.c
++++ b/src/apps/relay/mainrelay.c
+@@ -4441,8 +4441,7 @@ static void set_ctx(SSL_CTX **out, const
+ static void openssl_load_certificates(void);
+ static void openssl_setup(void) {
+   THREAD_setup();
+-  SSL_load_error_strings();
+-  OpenSSL_add_ssl_algorithms();
++  OPENSSL_init_ssl(0, NULL);
+ 
+ #if !TLS_SUPPORTED
+   if (!turn_params.no_tls) {
+--- a/src/apps/relay/ns_ioalib_engine_impl.c
++++ b/src/apps/relay/ns_ioalib_engine_impl.c
+@@ -2520,7 +2520,7 @@ int ssl_read(evutil_socket_t fd, SSL *ss
+     if (verbose && SSL_get_peer_certificate(ssl)) {
+ #endif
+       printf("\n------------------------------------------------------------\n");
+-      X509_NAME_print_ex_fp(stdout, X509_get_subject_name(SSL_get_peer_certificate(ssl)), 1, XN_FLAG_MULTILINE);
++      X509_NAME_print_ex_fp(stdout, X509_get_subject_name(SSL_get0_peer_certificate(ssl)), 1, XN_FLAG_MULTILINE);
+       printf("\n\n Cipher: %s\n", SSL_CIPHER_get_name(SSL_get_current_cipher(ssl)));
+       printf("\n------------------------------------------------------------\n\n");
+     }
+--- a/src/apps/uclient/mainuclient.c
++++ b/src/apps/uclient/mainuclient.c
+@@ -623,8 +623,7 @@ int main(int argc, char **argv) {
+ 
+   if (use_secure) {
+ 
+-    SSL_load_error_strings();
+-    OpenSSL_add_ssl_algorithms();
++    OPENSSL_init_ssl(0, NULL);
+ 
+     const char *csuite = "ALL"; //"AES256-SHA" "DH"
+     if (use_null_cipher) {
+--- a/src/apps/uclient/startuclient.c
++++ b/src/apps/uclient/startuclient.c
+@@ -171,7 +171,7 @@ static SSL *tls_connect(ioa_socket_raw f
+       if (clnet_verbose && SSL_get_peer_certificate(ssl)) {
+ #endif
+         TURN_LOG_FUNC(TURN_LOG_LEVEL_INFO, "------------------------------------------------------------\n");
+-        X509_NAME_print_ex_fp(stdout, X509_get_subject_name(SSL_get_peer_certificate(ssl)), 1, XN_FLAG_MULTILINE);
++        X509_NAME_print_ex_fp(stdout, X509_get_subject_name(SSL_get0_peer_certificate(ssl)), 1, XN_FLAG_MULTILINE);
+         TURN_LOG_FUNC(TURN_LOG_LEVEL_INFO, "\n\n Cipher: %s\n", SSL_CIPHER_get_name(SSL_get_current_cipher(ssl)));
+         TURN_LOG_FUNC(TURN_LOG_LEVEL_INFO, "\n------------------------------------------------------------\n\n");
+       }
+@@ -203,13 +203,13 @@ static SSL *tls_connect(ioa_socket_raw f
+     }
+   } while (1);
+ 
+-  if (clnet_verbose && SSL_get_peer_certificate(ssl)) {
++  if (clnet_verbose && SSL_get0_peer_certificate(ssl)) {
+     if (use_tcp) {
+       TURN_LOG_FUNC(TURN_LOG_LEVEL_INFO, "------TLS---------------------------------------------------\n");
+     } else {
+       TURN_LOG_FUNC(TURN_LOG_LEVEL_INFO, "------DTLS---------------------------------------------------\n");
+     }
+-    X509_NAME_print_ex_fp(stdout, X509_get_subject_name(SSL_get_peer_certificate(ssl)), 1, XN_FLAG_MULTILINE);
++    X509_NAME_print_ex_fp(stdout, X509_get_subject_name(SSL_get0_peer_certificate(ssl)), 1, XN_FLAG_MULTILINE);
+     TURN_LOG_FUNC(TURN_LOG_LEVEL_INFO, "\n\n Cipher: %s\n", SSL_CIPHER_get_name(SSL_get_current_cipher(ssl)));
+     TURN_LOG_FUNC(TURN_LOG_LEVEL_INFO, "\n------------------------------------------------------------\n\n");
+   }
