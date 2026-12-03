@@ -1,0 +1,81 @@
+#!/bin/sh /etc/rc.common
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Matthias P. Walther <matthiaspeterw@aol.com>
+#
+# /etc/init.d/fond - translate /etc/config/fond into the key=value file fond reads and run it under procd.
+# The password goes into a separate file with mode 0600; neither file is persistent (both live in /var).
+
+START=96
+STOP=10
+USE_PROCD=1
+
+PROG=/usr/sbin/fond
+CONF=/var/etc/fond.conf
+PASSFILE=/var/etc/fond.pass
+
+# conf_put KEY VALUE - append "KEY=VALUE" unless VALUE is empty; refuse values that would break the file format.
+conf_put() {
+	[ -n "$2" ] || return 0
+	case "$2" in
+	*'
+'*) logger -t fond -p daemon.err "option $1 contains a line break, ignored"; return 0 ;;
+	esac
+	printf '%s=%s\n' "$1" "$2" >>"$CONF"
+}
+
+# opt UCI_OPTION CONF_KEY - copy a UCI option of section 'main' into the configuration file
+opt() {
+	local val
+	config_get val main "$1"
+	conf_put "$2" "$val"
+}
+
+start_service() {
+	local enabled password
+
+	config_load fond
+	config_get_bool enabled main enabled 0
+	[ "$enabled" -eq 1 ] || return 0
+
+	config_get password main password
+	[ "$password" = "CHANGE_ME" ] && logger -t fond -p daemon.warn "the example password is still configured"
+
+	mkdir -p /var/etc
+	( umask 077
+	  : >"$CONF"
+	  : >"$PASSFILE"
+	  printf '%s\n' "$password" >"$PASSFILE" )
+
+	# fixed by the kernel driver; the daemon has no built-in defaults for them
+	conf_put dev_pcm /dev/avm_fon
+	conf_put dev_ev /dev/avm_fon_ev
+	[ -n "$password" ] && conf_put password_file "$PASSFILE"
+
+	opt registrar registrar
+	opt port registrar_port
+	opt user user
+	opt domain domain
+	opt local_ip local_ip
+	opt sip_port sip_port
+	opt rtp_port rtp_port
+	opt expires expires
+	opt reg_retry_s reg_retry_s
+	opt dial_timeout_ms dial_timeout_ms
+	opt dial_idle_ms dial_idle_ms
+	opt ring_on_ms ring_on_ms
+	opt ring_off_ms ring_off_ms
+	opt ring_timeout_s ring_timeout_s
+	opt busy_max_s busy_max_s
+	opt wait_s wait_s
+
+	procd_open_instance
+	procd_set_param command "$PROG" -f -c "$CONF"
+	procd_set_param file /etc/config/fond
+	procd_set_param respawn 3600 5 0
+	procd_set_param stderr 1
+	procd_close_instance
+}
+
+service_triggers() {
+	procd_add_reload_trigger fond
+}
