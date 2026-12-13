@@ -9,7 +9,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=dahdi-tools
 PKG_VERSION:=3.4.0
-PKG_RELEASE:=3
+PKG_RELEASE:=4
 
 PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz
 PKG_SOURCE_URL:=https://downloads.asterisk.org/pub/telephony/dahdi-tools/releases
@@ -38,6 +38,11 @@ define Package/dahdi-cfg
   $(call Package/dahdi-cfg/Default)
   DEPENDS+=+libpthread +dahdi-tools-libtonezone
   TITLE:=DAHDI tools dahdi_cfg, dahdi_scan and fxotune
+endef
+
+define Package/dahdi-cfg/conffiles
+/etc/config/dahdi
+/etc/dahdi/system.conf
 endef
 
 define Package/dahdi-monitor
@@ -79,6 +84,10 @@ define Package/dahdi-cfg/install
 	$(INSTALL_DIR) $(1)/usr/sbin
 	$(INSTALL_BIN) $(PKG_INSTALL_DIR)/usr/sbin/{dahdi_cfg,dahdi_scan,fxotune} \
 		$(1)/usr/sbin/
+	$(INSTALL_DIR) $(1)/etc/init.d
+	$(INSTALL_BIN) ./files/dahdi.init $(1)/etc/init.d/dahdi
+	$(INSTALL_DIR) $(1)/etc/config
+	$(INSTALL_CONF) ./files/dahdi.config $(1)/etc/config/dahdi
 endef
 
 define Package/dahdi-monitor/install
