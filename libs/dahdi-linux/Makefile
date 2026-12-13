@@ -10,7 +10,7 @@ include $(INCLUDE_DIR)/kernel.mk
 
 PKG_NAME:=dahdi-linux
 PKG_VERSION:=3.4.0
-PKG_RELEASE:=3
+PKG_RELEASE:=4
 
 PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz
 PKG_SOURCE_URL:=https://github.com/asterisk/$(PKG_NAME)/releases/download/v$(PKG_VERSION)
@@ -50,6 +50,19 @@ endef
 
 define KernelPackage/dahdi-echocan-oslec/description
   This package contains DAHDI OSLEC echo canceller support.
+endef
+
+define KernelPackage/dahdi-wctdm
+  SUBMENU:=Voice over IP
+  TITLE:=Digium TDM400P / OpenVox A400E PCI card support
+  DEPENDS:=@PCI_SUPPORT kmod-dahdi
+  URL:=https://www.asterisk.org/
+  FILES:=$(PKG_BUILD_DIR)/drivers/dahdi/wctdm.$(LINUX_KMOD_SUFFIX)
+  AUTOLOAD:=$(call AutoProbe,wctdm)
+endef
+
+define KernelPackage/dahdi-wctdm/description
+ DAHDI driver for Digium TDM400P and OpenVox A400E analog PCI cards.
 endef
 
 define KernelPackage/dahdi-hfcs
@@ -108,3 +121,4 @@ $(eval $(call KernelPackage,dahdi))
 $(eval $(call KernelPackage,dahdi-echocan-oslec))
 $(eval $(call KernelPackage,dahdi-dummy))
 $(eval $(call KernelPackage,dahdi-hfcs))
+$(eval $(call KernelPackage,dahdi-wctdm))
