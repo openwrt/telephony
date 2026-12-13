@@ -1,0 +1,33 @@
+#!/bin/sh /etc/rc.common
+
+# Start before Asterisk (START=99)
+START=50
+USE_PROCD=1
+
+start_service() {
+	[ -x /usr/sbin/dahdi_cfg ] || return 1
+
+	local user group mode
+	config_load dahdi
+	config_get user core user "asterisk"
+	config_get group core group "asterisk"
+	config_get mode core mode "0660"
+
+	# Check if the target user and group exists, otherwise fall back to root
+	if ! user_exists "$user" || ! group_exists "$group"; then
+		user="root"
+		group="root"
+	fi
+
+	if [ -d /dev/dahdi ]; then
+		chown -R "$user:$group" /dev/dahdi 2>/dev/null
+		find /dev/dahdi -type c -exec chmod "$mode" {} \; 2>/dev/null
+	fi
+
+	if [ ! -f /etc/dahdi/system.conf ]; then
+		logger -t dahdi "Missing /etc/dahdi/system.conf, skipping dahdi_cfg"
+		return 0
+	fi
+
+	/usr/sbin/dahdi_cfg
+}
