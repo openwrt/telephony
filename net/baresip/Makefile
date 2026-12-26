@@ -9,7 +9,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=baresip
 PKG_VERSION:=4.9.0
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 
 PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz
 PKG_SOURCE_URL:=https://codeload.github.com/baresip/baresip/tar.gz/v$(PKG_VERSION)?
@@ -62,7 +62,6 @@ baresip-mods:= \
 	ctrl_tcp \
 	debug_cmd \
 	dtls_srtp \
-	ebuacip \
 	echo \
 	evdev \
 	fakevideo \
@@ -183,7 +182,6 @@ $(eval $(call BuildPlugin,ctrl_dbus,DBus control interface,+glib2))
 $(eval $(call BuildPlugin,ctrl_tcp,TCP control interface,))
 $(eval $(call BuildPlugin,debug_cmd,Debug commands,))
 $(eval $(call BuildPlugin,dtls_srtp,DTLS-SRTP end-to-end encryption,))
-$(eval $(call BuildPlugin,ebuacip,EBU ACIP [Audio Contribution over IP] Profile,))
 $(eval $(call BuildPlugin,echo,Echo server module,))
 $(eval $(call BuildPlugin,evdev,Linux input driver,))
 $(eval $(call BuildPlugin,fakevideo,Fake video input/output driver,))
