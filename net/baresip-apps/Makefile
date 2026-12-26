@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=baresip-apps
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 
 PKG_SOURCE_PROTO:=git
 PKG_SOURCE_URL:=https://github.com/baresip/baresip-apps.git
@@ -30,6 +30,7 @@ baresip-apps:= \
 	auloop \
 	autotest \
 	b2bua \
+	ebuacip \
 	intercom \
 	kaoptions \
 	multicast \
@@ -63,6 +64,7 @@ endef
 $(eval $(call BuildPlugin,auloop,Audio Looping,))
 $(eval $(call BuildPlugin,autotest,Auto Test Module,))
 $(eval $(call BuildPlugin,b2bua,Back-to-Back User-Agent,))
+$(eval $(call BuildPlugin,ebuacip,EBU ACIP [Audio Contribution over IP] Profile,))
 $(eval $(call BuildPlugin,intercom,Intercom Module,))
 $(eval $(call BuildPlugin,kaoptions,Keepalive via SIP OPTIONS message,))
 $(eval $(call BuildPlugin,multicast,Mulitcast Support,))
