@@ -1,6 +1,6 @@
 --- a/utils/kamctl/kamctlrc
 +++ b/utils/kamctl/kamctlrc
-@@ -174,3 +174,6 @@
+@@ -171,3 +171,6 @@
  ## Extra start options - default is: not set
  ## example: start Kamailio with 64MB shared memory: STARTOPTIONS="-m 64"
  # STARTOPTIONS=
