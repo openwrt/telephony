@@ -1,0 +1,60 @@
+From 5ff3c9f23eb682bf56a0a2355213f4f4b2906bf8 Mon Sep 17 00:00:00 2001
+From: Josef Schlehofer <pepe.schlehofer@gmail.com>
+Date: Sat, 26 Dec 2026 14:58:46 +0100
+Subject: [PATCH] core: mem - fix fm and qm on 32-bit systems
+
+- the size of their structures has to be a multiple of ROUNDTO, which is
+  16 by default, but that is true only on 64-bit systems
+- Kamailio does not start on 32-bit systems since a5bc1c0396 and
+  7cc22301b3, qm_malloc_init() fails with:
+  memory fragment align constraints failure (32 % 16 = 0 ::: 24 % 16 = 8)
+- let the compiler pad the structures, their size on 64-bit systems stays
+  the same
+
+Upstream-Status: Backport [https://github.com/kamailio/kamailio/commit/5ff3c9f23eb682bf56a0a2355213f4f4b2906bf8]
+Signed-off-by: Josef Schlehofer <pepe.schlehofer@gmail.com>
+---
+ src/core/mem/f_malloc.h | 4 ++--
+ src/core/mem/q_malloc.h | 4 ++--
+ 2 files changed, 4 insertions(+), 4 deletions(-)
+
+--- a/src/core/mem/f_malloc.h
++++ b/src/core/mem/f_malloc.h
+@@ -95,7 +95,7 @@ struct fm_frag
+ #endif
+ 	unsigned long reserved1;
+ 	unsigned long check;
+-};
++} __attribute__((aligned(ROUNDTO)));
+ 
+ struct fm_frag_lnk
+ {
+@@ -123,7 +123,7 @@ struct fm_block
+ 	fm_hash_bitmap_t free_bitmap[FM_HASH_BMP_SIZE];
+ #endif
+ 	struct fm_frag_lnk free_hash[F_HASH_SIZE];
+-};
++} __attribute__((aligned(ROUNDTO)));
+ 
+ 
+ /**
+--- a/src/core/mem/q_malloc.h
++++ b/src/core/mem/q_malloc.h
+@@ -80,7 +80,7 @@ struct qm_frag
+ 	unsigned long check;
+ 	unsigned long reserved1;
+ #endif
+-};
++} __attribute__((aligned(ROUNDTO)));
+ 
+ /* end of QM fragment - its size has to be multiple of ROUNDTO */
+ struct qm_frag_end
+@@ -93,7 +93,7 @@ struct qm_frag_end
+ #endif
+ 	unsigned long size;
+ 	struct qm_frag *prev_free;
+-};
++} __attribute__((aligned(ROUNDTO)));
+ 
+ 
+ struct qm_frag_lnk
