@@ -1,20 +1,20 @@
---- a/daemon/Makefile
-+++ b/daemon/Makefile
-@@ -32,7 +32,7 @@ CFLAGS+=	$(shell pkg-config --cflags lib
- CFLAGS+=	$(shell pkg-config --cflags libavutil)
- CFLAGS+=	$(shell pkg-config --cflags libswresample)
- CFLAGS+=	$(shell pkg-config --cflags libavfilter)
--CFLAGS+=	$(shell pkg-config --cflags spandsp)
-+CFLAGS+=	$(shell pkg-config --cflags spandsp3)
- CFLAGS+=	$(shell pkg-config --cflags opus)
- CFLAGS+=	-DWITH_TRANSCODING
- CFLAGS+=        $(shell mysql_config --cflags)
-@@ -68,7 +68,7 @@ LDLIBS+=	$(shell pkg-config --libs libav
- LDLIBS+=	$(shell pkg-config --libs libavutil)
- LDLIBS+=	$(shell pkg-config --libs libswresample)
- LDLIBS+=	$(shell pkg-config --libs libavfilter)
--LDLIBS+=	$(shell pkg-config --libs spandsp)
-+LDLIBS+=	$(shell pkg-config --libs spandsp3)
- LDLIBS+=	$(shell pkg-config --libs opus)
- LDLIBS+=        $(shell mysql_config --libs)
- endif
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: John Audia <therealgraysky@proton.me>
+Date: Fri, 25 Dec 2026 14:45:00 -0500
+Subject: [PATCH] utils: use spandsp3
+
+OpenWrt ships spandsp 3 as spandsp3.pc next to the older spandsp.
+
+OpenWrt specific, not for upstream.
+---
+--- a/utils/gen-common-flags
++++ b/utils/gen-common-flags
+@@ -87,7 +87,7 @@ gen-pkgconf-flags LIBZ                zl
+ gen-pkgconf-flags NCURSESW            ncursesw
+ gen-pkgconf-flags OPENSSL             openssl
+ gen-pkgconf-flags OPUS                opus
+-gen-pkgconf-flags SPANDSP             spandsp
++gen-pkgconf-flags SPANDSP             spandsp3
+ gen-pkgconf-flags LIBJWT              libjwt
+ gen-pkgconf-flags LIBHIREDIS          hiredis
+ gen-pkgconf-flags LIBPCAP             libpcap

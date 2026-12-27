@@ -1,0 +1,21 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: John Audia <therealgraysky@proton.me>
+Date: Fri, 25 Dec 2026 14:45:00 -0500
+Subject: [PATCH] kernel-module: no warning without CONFIG_BTREE
+
+OpenWrt kernels do not enable CONFIG_BTREE, so the optional kernel media
+player is never built. The warning breaks the build with CONFIG_WERROR.
+
+OpenWrt specific, not for upstream.
+---
+--- a/kernel-module/xt_RTPENGINE.c
++++ b/kernel-module/xt_RTPENGINE.c
+@@ -38,8 +38,6 @@
+ #ifdef CONFIG_BTREE
+ #include <linux/btree.h>
+ #define KERNEL_PLAYER
+-#else
+-#warning "Kernel without CONFIG_BTREE - kernel media player unavailable"
+ #endif
+ 
+ #include "xt_RTPENGINE.h"

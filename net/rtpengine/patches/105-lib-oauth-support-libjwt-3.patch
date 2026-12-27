@@ -1,0 +1,93 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: John Audia <therealgraysky@proton.me>
+Date: Fri, 25 Dec 2026 14:45:00 -0500
+Subject: [PATCH] lib: oauth: support libjwt 3
+
+libjwt 3 removed jwt_new() and the jwt_add_grant() functions. Use the
+builder API. Loading a PEM key needs libjwt 3.4.0 or later.
+
+Not submitted upstream.
+---
+--- a/lib/oauth.c
++++ b/lib/oauth.c
+@@ -7,7 +7,8 @@
+ #include "http.h"
+ 
+ 
+-G_DEFINE_AUTOPTR_CLEANUP_FUNC(jwt_t, jwt_free)
++G_DEFINE_AUTOPTR_CLEANUP_FUNC(jwt_builder_t, jwt_builder_free)
++G_DEFINE_AUTOPTR_CLEANUP_FUNC(jwk_set_t, jwks_free)
+ 
+ 
+ // called during init
+@@ -201,46 +202,54 @@ err:
+ // returns g_strdup'd token
+ static char *oauth_request_token(oauth_context_t *ctx, time_t now, char **errp) {
+ 	const char *err;
++	g_autoptr(jwk_set_t) keys = NULL;
++	jwt_value_t val;
+ 
+ 	err = "failed to create libjwt object";
+-	g_autoptr(jwt_t) jwt = NULL;
+-	int ret = jwt_new(&jwt);
+-	if (ret)
++	g_autoptr(jwt_builder_t) jwt = jwt_builder_new();
++	if (!jwt)
+ 		goto err;
+ 
++	// set explicitly below
++	jwt_builder_enable_iat(jwt, 0);
++
+ 	err = "failed to add 'iss' grant";
+-	ret = jwt_add_grant(jwt, "iss", ctx->_iss);
+-	if (ret)
++	jwt_set_SET_STR(&val, "iss", ctx->_iss);
++	if (jwt_builder_claim_set(jwt, &val) != JWT_VALUE_ERR_NONE)
+ 		goto err;
+ 
+ 	err = "failed to add 'scope' grant";
+-	ret = jwt_add_grant(jwt, "scope", ctx->scope);
+-	if (ret)
++	jwt_set_SET_STR(&val, "scope", ctx->scope);
++	if (jwt_builder_claim_set(jwt, &val) != JWT_VALUE_ERR_NONE)
+ 		goto err;
+ 
+ 	err = "failed to add 'aud' grant";
+-	ret = jwt_add_grant(jwt, "aud", ctx->_aud);
+-	if (ret)
++	jwt_set_SET_STR(&val, "aud", ctx->_aud);
++	if (jwt_builder_claim_set(jwt, &val) != JWT_VALUE_ERR_NONE)
+ 		goto err;
+ 
+ 	err = "failed to add 'iat' grant";
+-	ret = jwt_add_grant_int(jwt, "iat", now);
+-	if (ret)
++	jwt_set_SET_INT(&val, "iat", now);
++	if (jwt_builder_claim_set(jwt, &val) != JWT_VALUE_ERR_NONE)
+ 		goto err;
+ 
+ 	time_t expiry = now + 3600;
+ 	err = "failed to add 'exp' grant";
+-	ret = jwt_add_grant_int(jwt, "exp", expiry);
+-	if (ret)
++	jwt_set_SET_INT(&val, "exp", expiry);
++	if (jwt_builder_claim_set(jwt, &val) != JWT_VALUE_ERR_NONE)
++		goto err;
++
++	err = "failed to load private key";
++	keys = jwks_load_fromkey(NULL, ctx->_private_key, strlen(ctx->_private_key), JWK_KEY_NONE);
++	if (!keys || jwks_error(keys))
+ 		goto err;
+ 
+ 	err = "failed to set algorithm or key";
+-	ret = jwt_set_alg(jwt, ctx->_alg, (unsigned char *) ctx->_private_key, strlen(ctx->_private_key));
+-	if (ret)
++	if (jwt_builder_setkey(jwt, ctx->_alg, jwks_item_get(keys, 0)))
+ 		goto err;
+ 
+ 	err = "failed encode JWT";
+-	char *j = jwt_encode_str(jwt);
++	char *j = jwt_builder_generate(jwt);
+ 	if (!j)
+ 		goto err;
+ 

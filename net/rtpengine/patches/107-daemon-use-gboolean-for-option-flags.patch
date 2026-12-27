@@ -1,0 +1,71 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: John Audia <therealgraysky@proton.me>
+Date: Sat, 26 Dec 2026 06:30:00 -0500
+Subject: [PATCH] daemon: use gboolean for option flags
+
+G_OPTION_ARG_NONE stores a gboolean, which is an int, but these variables
+are a one-byte bool. The flags are never seen as set on big-endian, and the
+write overruns the variable everywhere.
+
+Not submitted upstream.
+---
+--- a/daemon/call_interfaces.c
++++ b/daemon/call_interfaces.c
+@@ -35,7 +35,7 @@ static pcre2_code *info_re;
+ static pcre2_code *streams_re;
+ 
+ bool trust_address_def;
+-bool dtls_passive_def;
++gboolean dtls_passive_def;
+ str_case_value_ht rtpe_signalling_templates;
+ str rtpe_default_signalling_templates[OP_COUNT + 1];
+ 
+--- a/daemon/main.c
++++ b/daemon/main.c
+@@ -642,11 +642,11 @@ static void options(int *argc, char ***a
+ 	g_autoptr(char) log_facility_rtcp_s = NULL;
+ 	g_autoptr(char) log_facility_dtmf_s = NULL;
+ 	g_autoptr(char) log_format = NULL;
+-	bool sip_source = false;
++	gboolean sip_source = false;
+ 	g_autoptr(char) homerp = NULL;
+ 	g_autoptr(char) homerproto = NULL;
+ 	char *endptr;
+-	bool codecs = false;
++	gboolean codecs = false;
+ 	double max_load = 0;
+ 	double max_cpu = 0;
+ 	g_autoptr(char) dtmf_udp_ep = NULL;
+@@ -655,7 +655,7 @@ static void options(int *argc, char ***a
+ 	double silence_detect = 0;
+ 	g_autoptr(char_p) cn_payload = NULL;
+ 	g_autoptr(char_p) dtx_cn_params = NULL;
+-	bool debug_srtp = false;
++	gboolean debug_srtp = false;
+ 	g_autoptr(char) amr_dtx = NULL;
+ 	g_autoptr(char) evs_dtx = NULL;
+ #ifdef HAVE_MQTT
+@@ -666,9 +666,9 @@ static void options(int *argc, char ***a
+ 	g_autoptr(char) use_audio_player = NULL;
+ 	g_autoptr(char) control_pmtu = NULL;
+ #ifndef WITHOUT_NFTABLES
+-	bool nftables_start = false;
+-	bool nftables_stop = false;
+-	bool nftables_status = false;
++	gboolean nftables_start = false;
++	gboolean nftables_stop = false;
++	gboolean nftables_status = false;
+ 	g_autoptr(char) nftables_family = NULL;
+ #endif
+ 	g_autoptr(char) redis_format = NULL;
+--- a/include/call_interfaces.h
++++ b/include/call_interfaces.h
+@@ -300,7 +300,7 @@ RTPE_NG_FLAGS_STR_CASE_HT_PARAMS
+ 
+ 
+ extern bool trust_address_def;
+-extern bool dtls_passive_def;
++extern gboolean dtls_passive_def;
+ extern str_case_value_ht rtpe_signalling_templates;
+ extern str rtpe_default_signalling_templates[OP_COUNT + 1];
+ 

@@ -7,12 +7,12 @@ include $(TOPDIR)/rules.mk
 include $(INCLUDE_DIR)/kernel.mk
 
 PKG_NAME:=rtpengine
-PKG_VERSION:=11.5.1.49
-PKG_RELEASE:=2
+PKG_VERSION:=13.5.1.35
+PKG_RELEASE:=1
 
 PKG_SOURCE:=$(PKG_NAME)-mr$(PKG_VERSION).tar.gz
 PKG_SOURCE_URL:=https://codeload.github.com/sipwise/rtpengine/tar.gz/mr$(PKG_VERSION)?
-PKG_HASH:=33e9565ad221ba86bb985d3983a3871edc17c0b4221bc220fdb3715fce0a828a
+PKG_HASH:=9d5c5425380a806f1391ad167b7b654a7f17a97f42bfe973c022660f33ec606c
 
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(BUILD_VARIANT)/$(PKG_NAME)-mr$(PKG_VERSION)
 
@@ -39,18 +39,19 @@ include $(INCLUDE_DIR)/nls.mk
 ENGINE_DEPENDS := \
 	+glib2 \
 	+json-glib \
+	+libatomic \
+	+libcurl \
 	+libevent2 \
 	+libevent2-pthreads \
 	+libhiredis \
 	+libip4tc \
+	+libmnl \
 	+libmosquitto \
+	+libnftnl \
 	+libopenssl \
 	+libpcap \
 	+libpcre2 \
 	+libwebsockets-openssl \
-	+libopus \
-	+xmlrpc-c \
-	+xmlrpc-c-client \
 	+zlib
 
 ENGINE_DEPENDS_TRANSCODING := \
@@ -58,15 +59,20 @@ ENGINE_DEPENDS_TRANSCODING := \
 	+bcg729 \
 	+libffmpeg-full \
 	+libmariadb \
+	+libopus \
 	+libspandsp3
 
 RECORDING_DEPENDS := \
 	+bcg729 \
 	+glib2 \
+	+json-glib \
+	+libatomic \
+	+libcurl \
 	+libffmpeg-full \
+	+libjwt \
 	+libmariadb \
 	+libopenssl \
-	+libcurl
+	+libopus
 
 RTPENGINE_USERID:=378
 RTPENGINE_GROUPID:=$(RTPENGINE_USERID)
@@ -189,22 +195,6 @@ define Package/rtpengine-recording/install
 				$(1)/etc/rtpengine/rtpengine-recording.conf
 endef
 
-define Package/iptables-mod-rtpengine
-$(call Package/rtpengine/Default)
-  TITLE:=Sipwise rtpengine iptables extension
-  CATEGORY:=Network
-  SECTION:=net
-  SUBMENU:=Firewall
-  DEPENDS:=+PACKAGE_iptables-mod-rtpengine:libxtables
-endef
-
-define Package/iptables-mod-rtpengine/install
-	$(INSTALL_DIR) $(1)/usr/lib/iptables
-	$(INSTALL_BIN) \
-		$(PKG_BUILD_DIR)/iptables-extension/libxt_RTPENGINE.so \
-						$(1)/usr/lib/iptables
-endef
-
 define KernelPackage/ipt-rtpengine
 $(call Package/rtpengine/Default)
   TITLE:=Sipwise rtpengine netfilter module
@@ -214,7 +204,8 @@ $(call Package/rtpengine/Default)
   DEPENDS := \
 	  +PACKAGE_kmod-ipt-rtpengine:kmod-crypto-aead \
 	  +PACKAGE_kmod-ipt-rtpengine:kmod-crypto-hash \
-	  +PACKAGE_kmod-ipt-rtpengine:kmod-ipt-core
+	  +PACKAGE_kmod-ipt-rtpengine:kmod-ipt-core \
+	  +PACKAGE_kmod-ipt-rtpengine:kmod-nft-compat
   MODPARAMS.xt_RTPENGINE := \
 	  proc_uid=$(RTPENGINE_USERID) \
 	  proc_gid=$(RTPENGINE_GROUPID)
@@ -242,9 +233,8 @@ define Build/Prepare
 	$(call Build/Prepare/Default)
 ifeq ($(QUILT),)
 	cd "$(PKG_BUILD_DIR)" && \
-		$(FIND) . -maxdepth 2 -name "*Makefile" | \
-		xargs  -I{} $(SED) \
-		'/shell which dpkg-/s/dpkg/OpenWrt-has-no-dpkg/' {} && \
+		$(SED) '/command -v dpkg-/s/dpkg-/OpenWrt-has-no-dpkg-/' \
+		utils/gen-common-flags kernel-module/gen-rtpengine-kmod-flags && \
 		$(SED) 's|#!/usr/bin/perl|#!$(STAGING_DIR_HOSTPKG)/usr/bin/perl|' \
 		utils/const_str_hash
 endif
@@ -261,10 +251,6 @@ ifneq ($(CONFIG_PACKAGE_kmod-ipt-rtpengine),)
 		-C $(PKG_BUILD_DIR)/kernel-module \
 		KSRC=$(LINUX_DIR) \
 		$(KERNEL_MAKE_FLAGS)
-endif
-
-ifneq ($(CONFIG_PACKAGE_iptables-mod-rtpengine),)
-	$(call Build/Compile/Default,-C $(PKG_BUILD_DIR)/iptables-extension)
 endif
 
 ifneq ($(CONFIG_PACKAGE_rtpengine)$(CONFIG_PACKAGE_rtpengine-no-transcode),)
@@ -284,6 +270,5 @@ endef
 # collect_module_symvers won't get added.
 $(eval $(call KernelPackage,ipt-rtpengine))
 $(eval $(call BuildPackage,rtpengine-no-transcode))
-$(eval $(call BuildPackage,iptables-mod-rtpengine))
 $(eval $(call BuildPackage,rtpengine))
 $(eval $(call BuildPackage,rtpengine-recording))

@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: John Audia <therealgraysky@proton.me>
+Date: Fri, 25 Dec 2026 14:45:00 -0500
+Subject: [PATCH] utils: do not require unused libraries
+
+The script aborts if any library is missing, even one that is only used by
+another binary or with transcoding enabled. Print a warning instead. A
+missing library that is needed still fails the build.
+
+Not submitted upstream.
+---
+--- a/utils/gen-common-flags
++++ b/utils/gen-common-flags
+@@ -6,8 +6,8 @@ gen-pkgconf-flags()
+   local pc="$2"
+ 
+   if ! pkg-config --exists "${pc}"; then
+-    echo "Error: Required package '${pc}' not found" >&2
+-    exit 1
++    echo "Warning: Package '${pc}' not found" >&2
++    return
+   fi
+ 
+   echo "export CFLAGS_${var} LDLIBS_${var}"

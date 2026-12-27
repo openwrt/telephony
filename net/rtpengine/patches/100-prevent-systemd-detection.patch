@@ -1,17 +1,32 @@
---- a/lib/lib.Makefile
-+++ b/lib/lib.Makefile
-@@ -35,10 +35,10 @@ ifeq ($(RTPENGINE_VERSION),)
- endif
- CFLAGS+=	-DRTPENGINE_VERSION="\"$(RTPENGINE_VERSION)\""
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: John Audia <therealgraysky@proton.me>
+Date: Fri, 25 Dec 2026 14:45:00 -0500
+Subject: [PATCH] utils: do not detect libsystemd and liburing
+
+OpenWrt has no libsystemd, but pkg-config could find the one of the build
+host. liburing is not a dependency of the package, so using it would depend
+on what else was built before.
+
+OpenWrt specific, not for upstream.
+---
+--- a/utils/gen-common-flags
++++ b/utils/gen-common-flags
+@@ -97,18 +97,6 @@ if pkg-config --exists libmosquitto; the
+   echo "CFLAGS_MQTT += -DHAVE_MQTT"
+ fi
  
 -# look for libsystemd
--ifeq ($(shell pkg-config --exists libsystemd && echo yes),yes)
--have_libsystemd := yes
--endif
-+# No libsystemd in OpenWrt, but pkg-config could find build host's.
-+#ifeq ($(shell pkg-config --exists libsystemd && echo yes),yes)
-+have_libsystemd := no
-+#endif
- ifeq ($(have_libsystemd),yes)
- CFLAGS+=	$(shell pkg-config --cflags libsystemd)
- CFLAGS+=	-DHAVE_LIBSYSTEMD
+-if pkg-config --exists libsystemd; then
+-  gen-pkgconf-flags LIBSYSTEMD        libsystemd
+-  echo "CFLAGS_LIBSYSTEMD += -DHAVE_LIBSYSTEMD"
+-fi
+-
+-# look for liburing
+-if pkg-config --atleast-version=2.3 liburing; then
+-  gen-pkgconf-flags LIBURING liburing
+-  echo "CFLAGS_LIBURING += -DHAVE_LIBURING"
+-fi
+-
+ # look for libiptc
+ if pkg-config libiptc; then
+   gen-pkgconf-flags LIBIPTC libiptc
