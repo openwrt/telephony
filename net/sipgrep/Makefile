@@ -44,7 +44,7 @@ troubleshoot SIP signaling over IP networks, allowing the user to
 specify extended regular expressions matching against SIP headers.
 endef
 
-CONFIGURE_ARGS+=$(if $(CONFIG_IPV6),en,dis)able-ipv6
+CONFIGURE_ARGS+=--$(if $(CONFIG_IPV6),en,dis)able-ipv6
 
 define Package/sipgrep/install
 	$(INSTALL_DIR) $(1)/usr/bin
