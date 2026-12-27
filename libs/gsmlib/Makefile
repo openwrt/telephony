@@ -75,12 +75,15 @@ define Build/InstallDev
 	$(CP) $(PKG_INSTALL_DIR)/usr/lib/libgsmme.so* $(1)/usr/lib
 endef
 
-define Build/Prepare
-$(call Build/Prepare/Default)
+# Needed by autoreconf. Not in Build/Prepare, because a patch refresh
+# runs that without the build dependencies.
+define Build/InstallPoMakefile
 	$(INSTALL_DATA) \
 		$(STAGING_DIR_HOSTPKG)/share/gettext/po/Makefile.in.in \
-		$(PKG_BUILD_DIR)/po
+		$(PKG_BUILD_DIR)/po || exit 1;
 endef
+
+Hooks/Configure/Pre:=Build/InstallPoMakefile $(Hooks/Configure/Pre)
 
 define Package/$(PKG_NAME)/install
 	$(INSTALL_DIR) $(1)/usr/lib
