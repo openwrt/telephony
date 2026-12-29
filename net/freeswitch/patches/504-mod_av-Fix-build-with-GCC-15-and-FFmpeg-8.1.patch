@@ -1,0 +1,61 @@
+From b4f1092a3867b367a1f551539d4828bd7cccefa2 Mon Sep 17 00:00:00 2001
+From: Josef Schlehofer <pepe.schlehofer@gmail.com>
+Date: Sat, 26 Dec 2026 12:07:44 +0100
+Subject: [PATCH] [mod_av] Fix build with GCC 15 and FFmpeg 8.1
+
+configure adds -std=c99 only to the debug build. Without it GCC 15
+compiles C as C23, where FFmpeg 8.1 and newer define av_unused as
+[[maybe_unused]]. This attribute has to be at the beginning of the
+declaration:
+
+  avformat.c:309:1: error: 'maybe_unused' attribute ignored [-Werror=attributes]
+
+Move av_unused there. It works with older versions of FFmpeg as well.
+
+Upstream-Status: Submitted [https://github.com/signalwire/freeswitch/pull/3398]
+Signed-off-by: Josef Schlehofer <pepe.schlehofer@gmail.com>
+---
+ src/mod/applications/mod_av/avcodec.c  | 2 +-
+ src/mod/applications/mod_av/avformat.c | 6 +++---
+ 2 files changed, 4 insertions(+), 4 deletions(-)
+
+--- a/src/mod/applications/mod_av/avcodec.c
++++ b/src/mod/applications/mod_av/avcodec.c
+@@ -1439,7 +1439,7 @@ error:
+ 	return SWITCH_STATUS_FALSE;
+ }
+ 
+-static void av_unused fill_avframe(AVFrame *pict, switch_image_t *img)
++av_unused static void fill_avframe(AVFrame *pict, switch_image_t *img)
+ {
+ 	switch_I420_copy2(img->planes, img->stride,
+ 					  pict->data, pict->linesize,
+--- a/src/mod/applications/mod_av/avformat.c
++++ b/src/mod/applications/mod_av/avformat.c
+@@ -306,7 +306,7 @@ static char *const get_error_text(const
+ 	return error_buffer;
+ }
+ 
+-static void av_unused fill_avframe(AVFrame *pict, switch_image_t *img)
++av_unused static void fill_avframe(AVFrame *pict, switch_image_t *img)
+ {
+ 	int i;
+ 	uint8_t *y = img->planes[0];
+@@ -325,7 +325,7 @@ static void av_unused fill_avframe(AVFra
+ 	}
+ }
+ 
+-static void av_unused avframe2img(AVFrame *pict, switch_image_t *img)
++av_unused static void avframe2img(AVFrame *pict, switch_image_t *img)
+ {
+ 	int i, j;
+ 
+@@ -385,7 +385,7 @@ static void av_unused avframe2img(AVFram
+ 	}
+ }
+ 
+-static void av_unused avframe2fd(AVFrame *pict, int fd)
++av_unused static void avframe2fd(AVFrame *pict, int fd)
+ {
+ 	int i;
+ 	uint8_t *y = pict->data[0];
