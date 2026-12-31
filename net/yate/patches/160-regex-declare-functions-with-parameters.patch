@@ -1,0 +1,163 @@
+From a51d59249d082cab8da07fa66c256498b6fa0f23 Mon Sep 17 00:00:00 2001
+From: Josef Schlehofer <pepe.schlehofer@gmail.com>
+Date: Sat, 26 Dec 2026 11:39:09 +0100
+Subject: [PATCH] Declare the internal regex functions with their parameters.
+
+GCC 15 compiles C as C23, where an empty parameter list means that the
+function takes no parameters. The build with --enable-internalregex
+then fails:
+
+  regex.c:1192:20: error: too many arguments to function 'at_begline_loc_p'
+
+Give the static functions full prototypes. Those that use a type
+defined later in the file are declared right after that type.
+
+The four functions with an enum parameter also get a standard
+definition. Clang warns with -fshort-enums that the old style one does
+not match the prototype.
+
+bcmp_translate() takes unsigned char pointers but is called with plain
+char pointers. Take what the callers pass and convert it inside.
+
+Upstream-Status: Submitted [https://github.com/yatevoip/yate/pull/24]
+Signed-off-by: Josef Schlehofer <pepe.schlehofer@gmail.com>
+---
+ engine/regex/regex.c | 68 +++++++++++++++++++++++++-------------------
+ 1 file changed, 39 insertions(+), 29 deletions(-)
+
+--- a/engine/regex/regex.c
++++ b/engine/regex/regex.c
+@@ -843,11 +843,22 @@ static const char *re_error_msg[] =
+ 
+ /* Subroutine declarations and macros for regex_compile.  */
+ 
+-static void store_op1 (), store_op2 ();
+-static void insert_op1 (), insert_op2 ();
+-static boolean at_begline_loc_p (), at_endline_loc_p ();
+-static boolean group_in_compile_stack ();
+-static reg_errcode_t compile_range ();
++static void store_op1 _RE_ARGS ((re_opcode_t op, unsigned char *loc, int arg));
++static void store_op2 _RE_ARGS ((re_opcode_t op, unsigned char *loc,
++                                 int arg1, int arg2));
++static void insert_op1 _RE_ARGS ((re_opcode_t op, unsigned char *loc,
++                                  int arg, unsigned char *end));
++static void insert_op2 _RE_ARGS ((re_opcode_t op, unsigned char *loc,
++                                  int arg1, int arg2, unsigned char *end));
++static boolean at_begline_loc_p _RE_ARGS ((const char *pattern, const char *p,
++                                           reg_syntax_t syntax));
++static boolean at_endline_loc_p _RE_ARGS ((const char *p, const char *pend,
++                                           int syntax));
++static reg_errcode_t compile_range _RE_ARGS ((const char **p_ptr,
++                                              const char *pend,
++                                              char *translate,
++                                              reg_syntax_t syntax,
++                                              unsigned char *b));
+ 
+ /* Fetch the next character in the uncompiled pattern---translating it
+    if necessary.  Also cast from a signed character in the constant
+@@ -1001,6 +1012,9 @@ typedef struct
+   unsigned avail;			/* Offset of next open position.  */
+ } compile_stack_type;
+ 
++static boolean group_in_compile_stack _RE_ARGS ((compile_stack_type compile_stack,
++                                                 regnum_t regnum));
++
+ 
+ #define INIT_COMPILE_STACK_SIZE 32
+ 
+@@ -2064,10 +2078,7 @@ regex_compile (pattern, size, syntax, bu
+ /* Store OP at LOC followed by two-byte integer parameter ARG.  */
+ 
+ static void
+-store_op1 (op, loc, arg)
+-    re_opcode_t op;
+-    unsigned char *loc;
+-    int arg;
++store_op1 (re_opcode_t op, unsigned char *loc, int arg)
+ {
+   *loc = (unsigned char) op;
+   STORE_NUMBER (loc + 1, arg);
+@@ -2077,10 +2088,7 @@ store_op1 (op, loc, arg)
+ /* Like `store_op1', but for two two-byte parameters ARG1 and ARG2.  */
+ 
+ static void
+-store_op2 (op, loc, arg1, arg2)
+-    re_opcode_t op;
+-    unsigned char *loc;
+-    int arg1, arg2;
++store_op2 (re_opcode_t op, unsigned char *loc, int arg1, int arg2)
+ {
+   *loc = (unsigned char) op;
+   STORE_NUMBER (loc + 1, arg1);
+@@ -2092,11 +2100,7 @@ store_op2 (op, loc, arg1, arg2)
+    for OP followed by two-byte integer parameter ARG.  */
+ 
+ static void
+-insert_op1 (op, loc, arg, end)
+-    re_opcode_t op;
+-    unsigned char *loc;
+-    int arg;
+-    unsigned char *end;
++insert_op1 (re_opcode_t op, unsigned char *loc, int arg, unsigned char *end)
+ {
+   register unsigned char *pfrom = end;
+   register unsigned char *pto = end + 3;
+@@ -2111,11 +2115,8 @@ insert_op1 (op, loc, arg, end)
+ /* Like `insert_op1', but for two two-byte parameters ARG1 and ARG2.  */
+ 
+ static void
+-insert_op2 (op, loc, arg1, arg2, end)
+-    re_opcode_t op;
+-    unsigned char *loc;
+-    int arg1, arg2;
+-    unsigned char *end;
++insert_op2 (re_opcode_t op, unsigned char *loc, int arg1, int arg2,
++            unsigned char *end)
+ {
+   register unsigned char *pfrom = end;
+   register unsigned char *pto = end + 5;
+@@ -2995,10 +2996,8 @@ re_search_2 (bufp, string1, size1, strin
+ 
+ /* Declarations and macros for re_match_2.  */
+ 
+-static int bcmp_translate ();
+-static boolean alt_match_null_string_p (),
+-               common_op_match_null_string_p (),
+-               group_match_null_string_p ();
++static int bcmp_translate _RE_ARGS ((const char *s1, const char *s2, int len,
++                                     char *translate));
+ 
+ /* Structure for per-register (a.k.a. per-group) information.
+    This must not be longer than one word, because we push this value
+@@ -3026,6 +3025,16 @@ typedef union
+   } bits;
+ } register_info_type;
+ 
++static boolean alt_match_null_string_p _RE_ARGS ((unsigned char *p,
++                                                  unsigned char *end,
++                                                  register_info_type *reg_info));
++static boolean common_op_match_null_string_p _RE_ARGS ((unsigned char **p,
++                                                        unsigned char *end,
++                                                        register_info_type *reg_info));
++static boolean group_match_null_string_p _RE_ARGS ((unsigned char **p,
++                                                    unsigned char *end,
++                                                    register_info_type *reg_info));
++
+ #define REG_MATCH_NULL_STRING_P(R)  ((R).bits.match_null_string_p)
+ #define IS_ACTIVE(R)  ((R).bits.is_active)
+ #define MATCHED_SOMETHING(R)  ((R).bits.matched_something)
+@@ -4593,11 +4602,12 @@ common_op_match_null_string_p (p, end, r
+ 
+ static int
+ bcmp_translate (s1, s2, len, translate)
+-     unsigned char *s1, *s2;
++     const char *s1, *s2;
+      register int len;
+      char *translate;
+ {
+-  register unsigned char *p1 = s1, *p2 = s2;
++  register const unsigned char *p1 = (const unsigned char *) s1;
++  register const unsigned char *p2 = (const unsigned char *) s2;
+   while (len)
+     {
+       if (translate[*p1++] != translate[*p2++]) return 1;
